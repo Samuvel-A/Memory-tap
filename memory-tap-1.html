@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Memory Tap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:       #0E0E0E;
+      --ink-soft:  #5A5A5A;
+      --ink-muted: #9A9A9A;
+      --paper:     #F7F4EF;
+      --card:      #FFFFFF;
+      --accent:    #2D6A4F;
+      --accent-lt: #D8EDE4;
+      --danger:    #C0392B;
+      --border:    #E4E0D8;
+      --radius:    14px;
+      --shadow:    0 2px 12px rgba(0,0,0,0.07);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 24px 20px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      letter-spacing: -0.3px;
+      color: var(--ink);
+    }
+
+    .logo span { color: var(--accent); font-style: italic; }
+
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      background: var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .tab {
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    /* ── Views ── */
+    .view { display: none; flex: 1; flex-direction: column; padding: 0 20px 32px; }
+    .view.active { display: flex; }
+
+    /* ── Capture view ── */
+    .capture-hero {
+      background: var(--ink);
+      border-radius: 20px;
+      padding: 32px 24px;
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .capture-hero::before {
+      content: '';
+      position: absolute;
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.15;
+      top: -60px; right: -60px;
+    }
+
+    .capture-hero h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 28px;
+      color: #fff;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .capture-hero p {
+      font-size: 14px;
+      color: rgba(255,255,255,0.55);
+      line-height: 1.5;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 20px;
+      margin-top: 16px;
+    }
+
+    .status-pill.idle    { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); }
+    .status-pill.loading { background: rgba(255,200,50,0.15); color: #FFD166; }
+    .status-pill.success { background: rgba(45,106,79,0.3);   color: #74C69D; }
+    .status-pill.error   { background: rgba(192,57,43,0.2);   color: #FF6B6B; }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dot.pulse {
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ── Location card ── */
+    .info-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .info-card-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .info-card-value {
+      font-size: 14px;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .info-card-value.mono {
+      font-size: 13px;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Note input ── */
+    .note-wrap { margin-bottom: 14px; }
+
+    .note-wrap label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      color: var(--ink);
+      resize: none;
+      outline: none;
+      transition: border-color 0.15s;
+      box-shadow: var(--shadow);
+    }
+
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--ink-muted); }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      width: 100%;
+      padding: 16px;
+      background: var(--accent);
+      color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      margin-bottom: 10px;
+    }
+
+    .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 13px;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-secondary:hover { background: var(--border); }
+
+    /* ── Timeline view ── */
+    .timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .timeline-header h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+    }
+
+    .count-badge {
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-lt);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    .memory-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .memory-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .memory-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .memory-time {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .memory-date {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .memory-delete {
+      background: none;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--ink-muted);
+      padding: 2px 6px;
+      border-radius: 6px;
+      transition: background 0.1s;
+    }
+
+    .memory-delete:hover { background: #FEE2E2; color: var(--danger); }
+
+    .memory-location {
+      font-size: 13px;
+      color: var(--ink-soft);
+      line-height: 1.5;
+      margin-bottom: 8px;
+      display: flex;
+      gap: 6px;
+      align-items: flex-start;
+    }
+
+    .memory-note {
+      font-size: 14px;
+      color: var(--ink);
+      line-height: 1.5;
+      background: var(--paper);
+      border-radius: 8px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      font-style: italic;
+    }
+
+    .memory-coords {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+    }
+
+    .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+
+    .empty-state h3 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state p { font-size: 14px; color: var(--ink-soft); line-height: 1.6; }
+
+    /* ── Export bar ── */
+    .export-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .export-bar button {
+      flex: 1;
+      padding: 11px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink-soft);
+      transition: background 0.15s;
+    }
+
+    .export-bar button:hover { background: var(--paper); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--ink);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 12px 20px;
+      border-radius: 30px;
+      white-space: nowrap;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dot.pulse { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Memory<span>Tap</span></div>
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('capture')">Capture</button>
+    <button class="tab" onclick="switchTab('timeline')">Timeline</button>
+  </div>
+</header>
+
+<!-- ── Capture View ── -->
+<div class="view active" id="view-capture">
+
+  <div class="capture-hero">
+    <h1>Tap to capture<br/>this moment.</h1>
+    <p>Your location, time, and note — saved privately on your phone.</p>
+    <div class="status-pill idle" id="status-pill">
+      <div class="dot"></div>
+      <span id="status-text">Ready to capture</span>
+    </div>
+  </div>
+
+  <div class="info-card" id="card-location" style="display:none">
+    <div class="info-card-label">📍 Location</div>
+    <div class="info-card-value" id="display-address">Locating…</div>
+    <div class="info-card-value mono" id="display-coords"></div>
+  </div>
+
+  <div class="info-card" id="card-time" style="display:none">
+    <div class="info-card-label">🕐 Time</div>
+    <div class="info-card-value" id="display-time"></div>
+  </div>
+
+  <div class="note-wrap" id="note-wrap" style="display:none">
+    <label for="note-input">Add a note (optional)</label>
+    <textarea id="note-input" rows="3" placeholder="What made this moment special?"></textarea>
+  </div>
+
+  <button class="btn-primary" id="btn-capture" onclick="startCapture()">📍 Capture this moment</button>
+  <button class="btn-secondary" id="btn-save" style="display:none" onclick="saveMemory()">💾 Save to timeline</button>
+  <button class="btn-secondary" id="btn-reset" style="display:none" onclick="resetCapture()">✕ Discard</button>
+
+</div>
+
+<!-- ── Timeline View ── -->
+<div class="view" id="view-timeline">
+  <div class="timeline-header">
+    <h2>Your memories</h2>
+    <span class="count-badge" id="count-badge">0 moments</span>
+  </div>
+
+  <div class="memory-list" id="memory-list"></div>
+
+  <div class="export-bar" id="export-bar" style="display:none">
+    <button onclick="exportJSON()">⬇ Export JSON</button>
+    <button onclick="exportCSV()">⬇ Export CSV</button>
+    <button onclick="clearAll()" style="color:#C0392B">🗑 Clear all</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const STORAGE_KEY = 'memorytap_v1';
+  let captured = null;
+
+  // ── Tab switching ──
+  function switchTab(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('view-' + name).classList.add('active');
+    event.target.classList.add('active');
+    if (name === 'timeline') renderTimeline();
+  }
+
+  // ── Status pill ──
+  function setStatus(state, text) {
+    const pill = document.getElementById('status-pill');
+    const dot  = pill.querySelector('.dot');
+    const span = document.getElementById('status-text');
+    pill.className = 'status-pill ' + state;
+    dot.className  = 'dot' + (state === 'loading' ? ' pulse' : '');
+    span.textContent = text;
+  }
+
+  // ── Capture flow ──
+  async function startCapture() {
+    if (!navigator.geolocation) {
+      setStatus('error', 'Geolocation not supported');
+      return;
+    }
+
+    setStatus('loading', 'Getting your location…');
+    document.getElementById('btn-capture').disabled = true;
+    document.getElementById('card-location').style.display = 'block';
+    document.getElementById('card-time').style.display = 'block';
+
+    const now = new Date();
+    document.getElementById('display-time').textContent =
+      now.toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) +
+      ' · ' + now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+
+        document.getElementById('display-coords').textContent =
+          `${lat.toFixed(5)}, ${lng.toFixed(5)}  ·  ±${Math.round(accuracy)}m`;
+
+        let address = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+            { headers: { 'Accept-Language': 'en' } }
+          );
+          const data = await res.json();
+          address = data.display_name || address;
+        } catch (_) { /* offline fallback — coords only */ }
+
+        document.getElementById('display-address').textContent = address;
+
+        captured = { lat, lng, accuracy, address, timestamp: now.toISOString() };
+
+        setStatus('success', 'Location captured!');
+        document.getElementById('note-wrap').style.display = 'block';
+        document.getElementById('btn-save').style.display  = 'block';
+        document.getElementById('btn-reset').style.display = 'block';
+        document.getElementById('btn-capture').style.display = 'none';
+      },
+      (err) => {
+        setStatus('error', 'Location denied — check permissions');
+        document.getElementById('btn-capture').disabled = false;
+        document.getElementById('card-location').style.display = 'none';
+        document.getElementById('card-time').style.display = 'none';
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function saveMemory() {
+    if (!captured) return;
+    const note = document.getElementById('note-input').value.trim();
+    const memories = getMemories();
+    memories.unshift({ ...captured, note, id: Date.now() });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(memories));
+    showToast('✅ Moment saved!');
+    resetCapture();
+  }
+
+  function resetCapture() {
+    captured = null;
+    setStatus('idle', 'Ready to capture');
+    document.getElementById('card-location').style.display = 'none';
+    document.getElementById('card-time').style.display    = 'none';
+    document.getElementById('note-wrap').style.display    = 'none';
+    document.getElementById('btn-save').style.display     = 'none';
+    document.getElementById('btn-reset').style.display    = 'none';
+    document.getElementById('btn-capture').style.display  = 'block';
+    document.getElementById('btn-capture').disabled       = false;
+    document.getElementById('note-input').value           = '';
+  }
+
+  // ── Storage ──
+  function getMemories() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+
+  // ── Timeline ──
+  function renderTimeline() {
+    const memories = getMemories();
+    const list  = document.getElementById('memory-list');
+    const badge = document.getElementById('count-badge');
+    const bar   = document.getElementById('export-bar');
+
+    badge.textContent = memories.length + (memories.length === 1 ? ' moment' : ' moments');
+    bar.style.display = memories.length ? 'flex' : 'none';
+
+    if (!memories.length) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">🌿</div>
+          <h3>No memories yet</h3>
+          <p>Tap your NFC sticker or hit "Capture this moment" to save your first memory.</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = memories.map(m => {
+      const d = new Date(m.timestamp);
+      const dateStr = d.toLocaleDateString('en-IN', { weekday:'short', month:'short', day:'numeric' });
+      const timeStr = d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+      return `
+        <div class="memory-card">
+          <div class="memory-card-top">
+            <div>
+              <div class="memory-date">${dateStr}</div>
+              <div class="memory-time">${timeStr}</div>
+            </div>
+            <button class="memory-delete" onclick="deleteMemory(${m.id})" title="Delete">✕</button>
+          </div>
+          <div class="memory-location">📍 ${m.address}</div>
+          ${m.note ? `<div class="memory-note">${m.note}</div>` : ''}
+          <div class="memory-coords">${m.lat.toFixed(5)}, ${m.lng.toFixed(5)} · ±${Math.round(m.accuracy)}m</div>
+        </div>`;
+    }).join('');
+  }
+
+  function deleteMemory(id) {
+    const updated = getMemories().filter(m => m.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    renderTimeline();
+    showToast('Moment deleted');
+  }
+
+  function clearAll() {
+    if (!confirm('Delete all memories? This cannot be undone.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    renderTimeline();
+    showToast('All memories cleared');
+  }
+
+  // ── Export ──
+  function exportJSON() {
+    const data = JSON.stringify(getMemories(), null, 2);
+    download('memorytap-export.json', data, 'application/json');
+  }
+
+  function exportCSV() {
+    const memories = getMemories();
+    const header = 'timestamp,latitude,longitude,accuracy,address,note';
+    const rows = memories.map(m =>
+      [m.timestamp, m.lat, m.lng, m.accuracy,
+       `"${m.address.replace(/"/g,'""')}"`,
+       `"${(m.note||'').replace(/"/g,'""')}"`].join(',')
+    );
+    download('memorytap-export.csv', [header, ...rows].join('\n'), 'text/csv');
+  }
+
+  function download(filename, content, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = filename;
+    a.click();
+    showToast('Downloaded!');
+  }
+
+  // ── Toast ──
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+</script>
+</body>
+</html>
